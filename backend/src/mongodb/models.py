@@ -1,10 +1,11 @@
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 
 class NewsModel(BaseModel):
     title: str
     source: str
-    media: str
+    description: str = ""
+    media: Optional[str] = None
     timestamp: datetime
     finetuned:str

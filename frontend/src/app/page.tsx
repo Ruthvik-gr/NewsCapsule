@@ -1,21 +1,22 @@
-import LampDemo from "@/components/ui/lamp"
+import Lamp from "@/components/ui/lamp";
+
+const headlineWords = ["smarter", "better", "faster"] as const;
 
 export default function Home() {
   return (
-    <div>
-      <LampDemo firstword="Read News" words={["Smarter", "Better", "Faster"]} lastwords="Way" />
-      <p className="absolute bottom-10 left-0 right-0 text-center text-sm text-white mt-4">
+    <main className="flex min-h-svh flex-col bg-slate-950">
+      <Lamp before="Read news the" words={headlineWords} after="way." />
+      <footer className="px-5 pb-6 pt-3 text-center text-sm text-slate-300">
         Developed with ❤️ by{" "}
         <a
           href="https://ruthvikghagarwaleportfolio.netlify.app/"
-          className="text-[#16c6e2] hover:underline"
+          className="block text-cyan-300 hover:underline focus-visible:underline sm:inline"
           target="_blank"
           rel="noopener noreferrer"
         >
           Ruthvik Ghagarwale
         </a>
-      </p>
-
-    </div>
-  )
+      </footer>
+    </main>
+  );
 }

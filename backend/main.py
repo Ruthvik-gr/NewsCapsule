@@ -1,12 +1,37 @@
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from src.mongodb.database import connect_db
-from src.routes.fetchnews import router as news_router
+from src.routes.fetchnews import fetch_and_store_news, router as news_router
 from src.routes.deleteoldnews import router as deleteoldnews 
-from src.routes.process_news import router as processrouter
+from src.routes.process_news import process_unprocessed_news, router as processrouter
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    interval = int(os.getenv("NEWS_REFRESH_MINUTES", "0"))
+    if interval <= 0:
+        yield
+        return
+
+    scheduler = AsyncIOScheduler(timezone=timezone.utc)
+    scheduler.add_job(
+        fetch_and_store_news, "interval", minutes=interval, next_run_time=datetime.now(timezone.utc)
+    )
+    scheduler.add_job(process_unprocessed_news, "interval", minutes=1)
+    scheduler.start()
+    try:
+        yield
+    finally:
+        scheduler.shutdown(wait=False)
 
 app = FastAPI(
     title="News Agent app",
     summary="A Simple application to get the rss feed and fine tune it withh llm's and show a short.",
+    lifespan=lifespan,
 )
 
 

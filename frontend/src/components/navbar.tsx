@@ -1,83 +1,30 @@
 "use client";
-import React, { useState, useEffect } from "react";
-import { HoveredLink, Menu, MenuItem, ProductItem } from "../components/ui/navbar-menu"
-import { cn } from "@/lib/utils";
-import { useSession, signOut } from "next-auth/react"
-import { useRouter } from 'next/navigation';
 
+import Link from "next/link";
+import { signOut, useSession } from "next-auth/react";
 
-export function Navbar({ className }: { className?: string }) {
-    const [active, setActive] = useState<string | null>(null);
-    const { data: session } = useSession()
-    const router = useRouter();
+const navItemClass =
+  "whitespace-nowrap rounded-full px-3 py-2 text-sm text-slate-100 hover:bg-cyan-300/10 hover:text-cyan-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300";
 
-    return (
-        <div
-            className={cn("fixed top-5 inset-x-0 max-w-fit mx-auto z-50 ", className)}
-        >
-            <Menu setActive={setActive}>
-                <HoveredLink href="/">Home</HoveredLink>
-                {!session ? (<HoveredLink href="/auth">Login</HoveredLink>) :
-                    (<>
-                        <HoveredLink href="/feed">Feed</HoveredLink>
-                        <HoveredLink href="/" onClick={() => { signOut({ callbackUrl: '/' }); }}>Sign out</HoveredLink>
-                    </>
-                    )}
-            </Menu>
-        </div>
-    );
+export function Navbar() {
+  const { data: session } = useSession();
+
+  return (
+    <nav
+      aria-label="Main navigation"
+      className="fixed inset-x-3 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap justify-center gap-1 rounded-full border border-cyan-400/20 bg-slate-900/95 p-1.5 shadow-lg"
+    >
+      <Link className={navItemClass} href="/">Home</Link>
+      {session ? (
+        <>
+          <Link className={navItemClass} href="/feed">Feed</Link>
+          <button className={navItemClass} type="button" onClick={() => signOut({ callbackUrl: "/" })}>
+            Sign out
+          </button>
+        </>
+      ) : (
+        <Link className={navItemClass} href="/auth">Login</Link>
+      )}
+    </nav>
+  );
 }
-
-
-
-
-
-
-
-
-
-{/* <MenuItem setActive={setActive} active={active} item="Services">
-                    <div className="flex flex-col space-y-4 text-sm">
-                        <HoveredLink href="/web-dev">Web Development</HoveredLink>
-                        <HoveredLink href="/interface-design">Interface Design</HoveredLink>
-                        <HoveredLink href="/seo">Search Engine Optimization</HoveredLink>
-                        <HoveredLink href="/branding">Branding</HoveredLink>
-                    </div>
-                </MenuItem>4
-                <MenuItem setActive={setActive} active={active} item="Pricing">
-                    <div className="flex flex-col space-y-4 text-sm">
-                        <HoveredLink href="/hobby">Hobby</HoveredLink>
-                        <HoveredLink href="/individual">Individual</HoveredLink>
-                        <HoveredLink href="/team">Team</HoveredLink>
-                        <HoveredLink href="/enterprise">Enterprise</HoveredLink>
-                    </div>
-                </MenuItem> */}
-
-{/* <MenuItem setActive={setActive} active={active} item="Products">
-                    <div className="  text-sm grid grid-cols-2 gap-10 p-4">
-                        <ProductItem
-                            title="Algochurn"
-                            href="https://algochurn.com"
-                            src="https://assets.aceternity.com/demos/algochurn.webp"
-                            description="Prepare for tech interviews like never before."
-                        />
-                        <ProductItem
-                            title="Tailwind Master Kit"
-                            href="https://tailwindmasterkit.com"
-                            src="https://assets.aceternity.com/demos/tailwindmasterkit.webp"
-                            description="Production ready Tailwind css components for your next project"
-                        />
-                        <ProductItem
-                            title="Moonbeam"
-                            href="https://gomoonbeam.com"
-                            src="https://assets.aceternity.com/demos/Screenshot+2024-02-21+at+11.51.31%E2%80%AFPM.png"
-                            description="Never write from scratch again. Go from idea to blog in minutes."
-                        />
-                        <ProductItem
-                            title="Rogue"
-                            href="https://userogue.com"
-                            src="https://assets.aceternity.com/demos/Screenshot+2024-02-21+at+11.47.07%E2%80%AFPM.png"
-                            description="Respond to government RFPs, RFIs and RFQs 10x faster using AI"
-                        />
-                    </div>
-                </MenuItem> */}

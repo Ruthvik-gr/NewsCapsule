@@ -1,100 +1,119 @@
 "use client";
-import { useState, useEffect, useRef, useCallback } from "react";
+
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface NewsItem {
     _id: string;
-    media: string;
+    media: string | null;
     title: string;
     summary: string;
 }
 
-const Page: React.FC = () => {
+export default function FeedPage() {
     const [news, setNews] = useState<NewsItem[]>([]);
-    const [page, setPage] = useState<number>(1);
-    const [loading, setLoading] = useState<boolean>(false);
-    const [hasMore, setHasMore] = useState<boolean>(true);
-    const observer = useRef<IntersectionObserver | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [hasMore, setHasMore] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const requestInFlight = useRef(false);
+    const cursor = useRef<string | null | undefined>(undefined);
+    const sentinel = useRef<HTMLDivElement>(null);
 
-    // Fetch news data from API
     const fetchNews = useCallback(async () => {
-        if (!hasMore) return;
+        if (requestInFlight.current || cursor.current === null) return;
+
+        requestInFlight.current = true;
         setLoading(true);
+        setLoadFailed(false);
 
         try {
-            const res = await fetch(`/api/news?page=${page}`);
-            const data: NewsItem[] = await res.json();
+            const query = cursor.current
+                ? `?before=${encodeURIComponent(cursor.current)}`
+                : "";
+            const response = await fetch(`/api/news${query}`);
+            if (!response.ok) throw new Error("Failed to load news");
 
-            if (data.length === 0) {
+            const items: NewsItem[] = await response.json();
+            const nextCursor = items.at(-1)?._id ?? null;
+            if (nextCursor === null || nextCursor === cursor.current) {
+                cursor.current = null;
                 setHasMore(false);
-            } else {
-                setNews((prev) => [...prev, ...data]);
-                setPage((prev) => prev + 1);
+                return;
             }
-        } catch (error) {
-            console.error("Error fetching news:", error);
+
+            cursor.current = nextCursor;
+            setNews((previous) => {
+                const seen = new Set(previous.map((item) => item._id));
+                const newItems: NewsItem[] = [];
+                for (const item of items) {
+                    if (seen.has(item._id)) continue;
+                    seen.add(item._id);
+                    newItems.push(item);
+                }
+                return [...previous, ...newItems];
+            });
+        } catch {
+            setLoadFailed(true);
+        } finally {
+            requestInFlight.current = false;
+            setLoading(false);
         }
-
-        setLoading(false);
-    }, [page, hasMore]);
-
-    // Intersection Observer for infinite scrolling
-    const lastNewsRef = useCallback(
-        (node: HTMLDivElement | null) => {
-            if (loading) return;
-            if (observer.current) observer.current.disconnect();
-
-            observer.current = new IntersectionObserver(
-                (entries) => {
-                    if (entries[0].isIntersecting) {
-                        fetchNews();
-                    }
-                },
-                { threshold: 1.0 }
-            );
-
-            if (node) observer.current.observe(node);
-        },
-        [loading, fetchNews]
-    );
+    }, []);
 
     useEffect(() => {
-        fetchNews();
-    }, []); // Initial fetch
+        void fetchNews();
+    }, [fetchNews]);
+
+    useEffect(() => {
+        if (loading || loadFailed || !hasMore || news.length === 0 || !sentinel.current) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) void fetchNews();
+        }, { rootMargin: "200px" });
+
+        observer.observe(sentinel.current);
+        return () => observer.disconnect();
+    }, [fetchNews, hasMore, loadFailed, loading, news.length]);
 
     return (
-        <div className="flex pt-24 flex-col items-center min-h-screen bg-[#022439] p-4">
+        <main className="flex min-h-screen flex-col items-center bg-[#022439] px-4 pb-4 pt-24">
             <div className="w-full max-w-md space-y-4">
-                {news.map((item, index) => (
-                    <div
-                        key={item._id}
-                        ref={index === news.length - 1 ? lastNewsRef : null}
-                        className="bg-white text-black p-4 rounded-2xl shadow-lg"
-                    >
-                        <img
-                            src={item.media}
-                            alt={item.title}
-                            className="w-full h-48 object-cover rounded-lg"
-                            loading="lazy"
-                        />
-                        <h3 className="text-lg font-semibold mt-2">{item.title}</h3>
-                        <p className="text-sm text-gray-700 mt-1">{item.summary}</p>
-                    </div>
+                {news.map((item) => (
+                    <article key={item._id} className="rounded-2xl bg-white p-4 text-black shadow-lg">
+                        {item.media && (
+                            <img
+                                src={item.media}
+                                alt=""
+                                className="h-48 w-full rounded-lg object-cover"
+                                loading="lazy"
+                            />
+                        )}
+                        <h3 className="mt-2 text-lg font-semibold">{item.title}</h3>
+                        <p className="mt-1 text-sm text-gray-700">{item.summary}</p>
+                    </article>
                 ))}
 
+                {hasMore && <div ref={sentinel} aria-hidden="true" className="h-px" />}
+
                 {loading && (
-                    <div className="flex items-center justify-center min-h-screen">
-                        <div className="w-12 h-12 border-4 border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
+                    <div role="status" className="flex justify-center py-6">
+                        <span className="sr-only">Loading news</span>
+                        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-500" />
+                    </div>
+                )}
+                {loadFailed && (
+                    <div className="py-4 text-center text-white">
+                        <p>Couldn’t load the news.</p>
+                        <button type="button" className="mt-2 underline" onClick={() => void fetchNews()}>
+                            Try again
+                        </button>
                     </div>
                 )}
                 {!hasMore && (
-                    <p className="text-white text-center text-lg font-semibold mt-4 bg-gradient-to-r from-gray-700 via-gray-900 to-gray-700 py-2 rounded-lg shadow-lg">
-                        You've seen it all
+                    <p className="rounded-2xl bg-slate-900 py-2 text-center text-sm font-semibold text-white">
+                        {news.length ? "You've seen it all" : "No summaries yet"}
                     </p>
                 )}
-
             </div>
-        </div>
+        </main>
     );
-};
-
-export default Page;
+}

@@ -42,14 +42,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head><meta name="google-site-verification" content="_JOLkDNnFGSg_Yn__hoJdlf_gr74eRFz5n1a7O4XtMA" /></head>
-      <SessionWrapper>
-        <body
-          className={` ${inconsolata.variable} antialiased`}
-        >
-          <Navbar className="bg-[#022439] rounded-xl" />
+      <body className={`${inconsolata.variable} bg-slate-950 antialiased`}>
+        <SessionWrapper>
+          <Navbar />
           {children}
-        </body>
-      </SessionWrapper>
+        </SessionWrapper>
+      </body>
     </html>
   );
 }
