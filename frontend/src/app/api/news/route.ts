@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
 import { MongoClient, ObjectId, type Document } from "mongodb";
 
-const MONGO_URI = process.env.MONGO_URI as string;
-if (!MONGO_URI) {
-  throw new Error("MONGO_URI is not defined in environment variables");
-}
+const mongo = globalThis as typeof globalThis & {
+  newsMongoClient?: Promise<MongoClient>;
+};
 
-// Optimize MongoDB connection
-let client: MongoClient;
-let clientPromise: Promise<MongoClient>;
+function connectNewsClient() {
+  if (!mongo.newsMongoClient) {
+    const uri = process.env.MONGO_URI;
+    if (!uri) throw new Error("MONGO_URI is not defined in environment variables");
 
-if (!(globalThis as any).mongoClientPromise) {
-  client = new MongoClient(MONGO_URI);
-  (globalThis as any).mongoClientPromise = client.connect();
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+    mongo.newsMongoClient = client.connect().catch(async (error: unknown) => {
+      mongo.newsMongoClient = undefined;
+      await client.close().catch(() => {});
+      throw error;
+    });
+  }
+  return mongo.newsMongoClient;
 }
-clientPromise = (globalThis as any).mongoClientPromise;
 
 interface NewsItem {
   _id: ObjectId;
@@ -28,7 +32,7 @@ interface NewsItem {
 
 export async function GET(req: Request) {
   try {
-    const dbClient = await clientPromise;
+    const dbClient = await connectNewsClient();
     const db = dbClient.db("newsapp");
     const collection = db.collection<NewsItem>("news_collection");
     const url = new URL(req.url);
